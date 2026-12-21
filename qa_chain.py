@@ -1,5 +1,6 @@
 # qa_chain.py
 from langchain_core.messages import AIMessage, HumanMessage, trim_messages
+from langchain_core.messages.utils import count_tokens_approximately
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from llm_config import llm
@@ -42,8 +43,8 @@ def get_qa_chain(vectordb, docs=None, k: int = 7):
 
             trimmed_history = trim_messages(
                 chat_history,
-                max_tokens=10,
-                token_counter=len,
+                max_tokens=1500,
+                token_counter=count_tokens_approximately,
                 strategy="last",
                 start_on="human",
                 include_system=False,

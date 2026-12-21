@@ -12,23 +12,23 @@ An end-to-end, production-grade **Retrieval-Augmented Generation (RAG)** and **T
 
 ## 🌟 Key Features
 
-- 📄 **Markdown-Aware PDF Ingestion & Section Tagging (`pdf_loader.py`)**:
-  - Uses `PyMuPDF4LLMLoader` (`langchain-pymupdf4llm`) to extract complex multi-column PDFs and tables into clean Markdown.
-  - Automatically normalizes pages to **1-indexed** and tags each chunk with its document `section` (`Syllabus`, `Majority Opinion`, `Appendix`, `Dissent`) to prevent majority/dissent conflation.
-  - Tuned chunking via grid search: `CHUNK_SIZE = 1200`, `CHUNK_OVERLAP = 100`.
+- 📄 **Markdown-Aware PDF Ingestion & Page-Level Section Tagging (`pdf_loader.py`)**:
+  - Uses `PyMuPDF4LLMLoader` (`langchain-pymupdf4llm`) to extract complex multi-column PDFs and tables into Markdown.
+  - Automatically normalizes pages to **1-indexed** and applies page-level heuristic section tagging (`Syllabus`, `Majority Opinion`, `Appendix`, `Dissent`) to prevent majority/dissent conflation.
+  - Uses `RecursiveCharacterTextSplitter` with Markdown-aware heading separators (`MARKDOWN_SEPARATORS = ["\n# ", "\n## ", "\n### ", "\n\n", "\n", " ", ""]`) at `CHUNK_SIZE = 1200`, `CHUNK_OVERLAP = 100`.
 - 🔍 **Hybrid + Cross-Encoder Rerank Retrieval (`vectordb.py`)**:
   - Embeds locally with `BAAI/bge-base-en-v1.5` into persistent ChromaDB.
   - Fuses **Dense Vector Search** + **BM25 Lexical Search** via **Reciprocal Rank Fusion (RRF)** (`fetch_k=20`), then reranks with `cross-encoder/ms-marco-MiniLM-L-6-v2` to keep the top `k=7` chunks.
-- ⚡ **Smart SHA-256 Fingerprint Caching (`cache_handler.py`)**:
+- ⚡ **Smart SHA-256 Vector DB Caching (`cache_handler.py`)**:
   - Hashes PDF file bytes + chunk size + overlap + embedding model.
-  - Skips re-embedding on unchanged runs and automatically clears stale `./chroma_db` on cache miss.
+  - Skips re-embedding and ChromaDB rebuilds on unchanged runs (while still loading/splitting chunks in memory for `BM25Okapi`) and automatically clears stale `./chroma_db` on cache miss.
 - 🔀 **Document-First Tool Router (`agent_tools.py`)**:
   - Uses `llm.bind_tools(...)` with a strict document-first system prompt to route between:
     - **`Document_QA_System`**: Primary authority for document, statutory, case, and numerical queries.
     - **`web_search`** (`@tool` powered by `ddgs`): Live web search synthesis for current events or out-of-scope queries.
-- 💬 **Grounded QA & Token-Trimmed History (`qa_chain.py`)**:
+- 💬 **Grounded QA & Token-Aware History (`qa_chain.py`)**:
   - Formats context as `[Page X | Section]` and enforces strict grounding (forbids attributing `Dissent` or `Syllabus` statements to *"The Court"*).
-  - Maintains conversation history with `HumanMessage` / `AIMessage`, `MessagesPlaceholder`, and `trim_messages` (zero extra summarization LLM calls).
+  - Maintains conversation history with `HumanMessage` / `AIMessage`, `MessagesPlaceholder`, and `trim_messages(..., max_tokens=1500, token_counter=count_tokens_approximately)` (zero extra summarization LLM calls).
 - ❓ **Structured Auto-Questioner (`auto_questioner.py`)**:
   - Uses Pydantic `llm.with_structured_output(...)` to resolve follow-up intent + rewrite standalone queries in a single call (`IntentResult`), and generates concise follow-up questions (`FollowUpQuestion`, max 25 words).
 - 📊 **Chunking & Retrieval Tuner (`tune_chunk.py`)**:
@@ -43,7 +43,10 @@ An end-to-end, production-grade **Retrieval-Augmented Generation (RAG)** and **T
 | Baseline (`all-MiniLM-L6-v2`, Vector-only) | `1000 / 200` | 59.1% | 68.2% | 0.508 | — |
 | Step 1 (`BAAI/bge-base-en-v1.5`, Vector-only) | `1000 / 200` | 63.6% | 72.7% | 0.536 | — |
 | Step 2 (`BAAI/bge-base-en-v1.5` + BM25 Hybrid) | `1000 / 200` | 72.7% | 86.4% | 0.625 | — |
-| **Step 3 (+ CrossEncoder Rerank, Tuned)** | **`1200 / 100`** | **86.4%** | **95.5%** | **0.821** | **0.847** |
+| **Step 3 (+ CrossEncoder Rerank, Tuned)** | `1200 / 100` | 86.4% | 95.5% | 0.821 | 0.847 |
+| **Step 4 (+ Markdown-Aware Separators)** | **`1200 / 100`** | **86.4%** | **95.5%** | **0.831** | **0.861** |
+
+> Also evaluated on **`warhol_v_goldsmith.pdf`** (*Andy Warhol Foundation v. Goldsmith*, 22-query set): **100.0% `Hit@3`**, **100.0% `Hit@5`**, **0.879 `MRR`**, **0.901–0.910 `NDCG@5`**.
 
 ---
 
@@ -108,6 +111,7 @@ document_analysis/
 ├── llm_config.py          # Groq LLM initialization (openai/gpt-oss-120b & openai/gpt-oss-20b)
 ├── tune_chunk.py          # Local retrieval grid-search tuner (Hit@k, MRR, P@5, NDCG@5)
 ├── laws.pdf               # Default sample PDF (Google LLC v. Oracle America, Inc.)
+├── warhol_v_goldsmith.pdf # Second sample PDF (Andy Warhol Foundation v. Goldsmith)
 ├── cache_master.json      # Cached fingerprint metadata
 ├── chroma_db/             # Persistent local Chroma vector database
 ├── requirements.txt       # Python dependencies

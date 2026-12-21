@@ -4,6 +4,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 CHUNK_SIZE = 1200
 CHUNK_OVERLAP = 100
+MARKDOWN_SEPARATORS = ["\n# ", "\n## ", "\n### ", "\n\n", "\n", " ", ""]
 
 def _detect_section(text: str, current_section: str) -> str:
     """Detects legal opinion section from page header text."""
@@ -39,7 +40,8 @@ def load_and_split_pdf(path: str, chunk_size: int = CHUNK_SIZE, chunk_overlap: i
 
         splitter = RecursiveCharacterTextSplitter(
             chunk_size=chunk_size,
-            chunk_overlap=chunk_overlap
+            chunk_overlap=chunk_overlap,
+            separators=MARKDOWN_SEPARATORS,
         )
         split_docs = splitter.split_documents(docs)
         print(f" PDF split into {len(split_docs)} chunks.")
