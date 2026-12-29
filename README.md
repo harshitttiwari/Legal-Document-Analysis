@@ -1,9 +1,12 @@
 # 🤖 RAG & Agent-Powered Document Analysis System
 
+[![Live App](https://img.shields.io/badge/Live%20Demo-Streamlit-FF4B4B.svg?logo=streamlit&logoColor=white)](https://lexiscope.streamlit.app/)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
 [![LangChain](https://img.shields.io/badge/LangChain-v1%2B-green.svg)](https://www.langchain.com/)
 [![Groq](https://img.shields.io/badge/LLM-Groq%20GPT--OSS--120B%20%2F%2020B-orange.svg)](https://console.groq.com/)
 [![ChromaDB](https://img.shields.io/badge/VectorDB-Chroma-purple.svg)](https://www.trychroma.com/)
+
+🚀 **Live App:** https://lexiscope.streamlit.app/
 
 A modular **Retrieval-Augmented Generation (RAG)** and **Tool-Routing Agent** system for deep legal and technical document analysis. Built with **LangChain**, **Groq (`openai/gpt-oss-120b` & `openai/gpt-oss-20b`)**, **PyMuPDF4LLM**, **ChromaDB**, **BM25**, and **Cross-Encoder** reranking, it provides grounded `[Page X | Section]` citations, multi-fingerprint caching, structured follow-up resolution, and offline retrieval benchmarking.
 
