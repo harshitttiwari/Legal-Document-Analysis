@@ -39,48 +39,48 @@ A modular **Retrieval-Augmented Generation (RAG)** and **Tool-Routing Agent** sy
 ```mermaid
 flowchart TD
     subgraph INGEST["1. Document Ingestion and Multi-Fingerprint Cache"]
-        PDF["PDF Document - data/samples or --pdf path"]
-        FP["compute_fingerprint - SHA-256 of PDF Bytes and Analyzer Config"]
+        PDF["PDF Document (data/samples or CLI path)"]
+        FP["compute_fingerprint (SHA-256 of PDF and Config)"]
         CACHE_CHK{"Valid Cache Entry in cache_master.json"}
         LOAD_IDX["Load Persisted ChromaDB Index and chunks.json"]
-        EXTRACT["PyMuPDF4LLMLoader - Markdown Extraction and Section Tagging"]
-        SPLIT["RecursiveCharacterTextSplitter - Markdown Separators 1200 / 100"]
-        SAVE_IDX["Embed with BAAI/bge-base-en-v1.5 and Persist ChromaDB + chunks.json"]
+        EXTRACT["PyMuPDF4LLMLoader (Markdown + Section Tagging)"]
+        SPLIT["RecursiveCharacterTextSplitter (1200 / 100)"]
+        SAVE_IDX["Embed with BAAI/bge-base-en-v1.5 and Persist Index"]
 
         PDF --> FP --> CACHE_CHK
-        CACHE_CHK -->|"Hit"| LOAD_IDX
-        CACHE_CHK -->|"Miss or --rebuild"| EXTRACT --> SPLIT --> SAVE_IDX
+        CACHE_CHK -->|Hit| LOAD_IDX
+        CACHE_CHK -->|Miss or Rebuild| EXTRACT --> SPLIT --> SAVE_IDX
     end
 
     subgraph AGENT["2. Query Routing, Hybrid Retrieval and Grounded QA"]
-        USER["User Query in CLI"]
+        USER["User Query in CLI or UI"]
         FUP_CHK{"Prior Follow-Up Suggested"}
-        RESOLVE["resolve_follow_up - gpt-oss-120b Intent Rewrite"]
-        ROUTER["_classify_route - gpt-oss-20b RouteDecision"]
+        RESOLVE["resolve_follow_up (gpt-oss-120b Intent Rewrite)"]
+        ROUTER["_classify_route (gpt-oss-20b RouteDecision)"]
 
-        ROUTE_DOC["Route - document"]
-        ROUTE_HYB["Route - hybrid"]
-        ROUTE_WEB["Route - web"]
+        ROUTE_DOC["Route: document"]
+        ROUTE_HYB["Route: hybrid"]
+        ROUTE_WEB["Route: web"]
 
-        DENSE["Chroma Vector Search - BGE-base Top 20"]
-        BM25["BM25Okapi Lexical Search - Top 20"]
-        RRF["Reciprocal Rank Fusion - 0.5 / 0.5 Weights"]
-        RERANK["CrossEncoder Rerank - ms-marco-MiniLM-L-6-v2 Top 7"]
-        QA["Grounded QA Chain - gpt-oss-120b + Token-Trimmed History"]
+        DENSE["Chroma Vector Search (BGE-base Top 20)"]
+        BM25["BM25Okapi Lexical Search (Top 20)"]
+        RRF["Reciprocal Rank Fusion (0.5 / 0.5 Weights)"]
+        RERANK["CrossEncoder Rerank (MiniLM-L-6-v2 Top 7)"]
+        QA["Grounded QA Chain (gpt-oss-120b + Trimmed History)"]
 
-        WEB_SEARCH["DuckDuckGo web_search - DDGS Top 5"]
-        WEB_SYNTH["Web Synthesis - gpt-oss-120b"]
-        HYB_SYNTH["Document + Web Synthesis - gpt-oss-120b"]
-        NEXT_Q["generate_follow_up - Suggested Next Question"]
+        WEB_SEARCH["DuckDuckGo web_search (DDGS Top 5)"]
+        WEB_SYNTH["Web Synthesis (gpt-oss-120b)"]
+        HYB_SYNTH["Document + Web Synthesis (gpt-oss-120b)"]
+        NEXT_Q["generate_follow_up (Suggested Next Question)"]
         OUT["Final Answer with Page and Section Citations"]
 
         USER --> FUP_CHK
-        FUP_CHK -->|"Yes"| RESOLVE --> ROUTER
-        FUP_CHK -->|"No"| ROUTER
+        FUP_CHK -->|Yes| RESOLVE --> ROUTER
+        FUP_CHK -->|No| ROUTER
 
-        ROUTER -->|"document"| ROUTE_DOC
-        ROUTER -->|"hybrid"| ROUTE_HYB
-        ROUTER -->|"web"| ROUTE_WEB
+        ROUTER -->|document| ROUTE_DOC
+        ROUTER -->|hybrid| ROUTE_HYB
+        ROUTER -->|web| ROUTE_WEB
 
         ROUTE_DOC --> DENSE
         ROUTE_DOC --> BM25
@@ -88,22 +88,19 @@ flowchart TD
         BM25 --> RRF
         RRF --> RERANK --> QA
 
-        QA -->|"document route"| NEXT_Q --> OUT
+        QA -->|document route| NEXT_Q --> OUT
 
         ROUTE_HYB --> DENSE
         ROUTE_HYB --> BM25
         ROUTE_HYB --> WEB_SEARCH
-        QA -->|"hybrid route"| HYB_SYNTH
-        WEB_SEARCH -->|"hybrid route"| HYB_SYNTH --> OUT
+        QA -->|hybrid route| HYB_SYNTH
+        WEB_SEARCH -->|hybrid route| HYB_SYNTH --> OUT
 
         ROUTE_WEB --> WEB_SEARCH
-        WEB_SEARCH -->|"web route"| WEB_SYNTH --> OUT
+        WEB_SEARCH -->|web route| WEB_SYNTH --> OUT
     end
 
-    LOAD_IDX -.-> DENSE
-    LOAD_IDX -.-> BM25
-    SAVE_IDX -.-> DENSE
-    SAVE_IDX -.-> BM25
+    INGEST -.->|ChromaDB + BM25 Chunks| AGENT
 ```
 
 ---
