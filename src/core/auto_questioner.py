@@ -1,10 +1,12 @@
-# auto_questioner.py
-from typing import Literal
-from pydantic import BaseModel, Field
-from langchain_core.output_parsers import StrOutputParser
-from llm_config import llm
+"""Structured-output follow-up intent resolution and next-question generation."""
 
-_str_parser = StrOutputParser()
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from src.config.llm import llm
 
 
 class IntentResult(BaseModel):
@@ -30,7 +32,7 @@ _follow_up_generator = llm.with_structured_output(FollowUpQuestion)
 
 
 def generate_follow_up(summary: str, user_question: str) -> str:
-    """Generates a single concise follow-up question using structured output."""
+    """Generate one concise follow-up question using structured output."""
     prompt = (
         f"Based on this answer:\n\"\"\"{summary}\"\"\"\n\n"
         f"And the user's question:\n\"\"\"{user_question}\"\"\"\n\n"
@@ -40,7 +42,7 @@ def generate_follow_up(summary: str, user_question: str) -> str:
 
 
 def resolve_follow_up(user_input: str, last_follow_up: str) -> tuple[str, str]:
-    """Classifies intent and rewrites follow-up replies in a single structured LLM call."""
+    """Classify follow-up intent and rewrite short replies in one LLM call."""
     prompt = (
         f"Last Follow-Up Question: \"{last_follow_up}\"\n"
         f"User Input: \"{user_input}\"\n\n"
@@ -51,16 +53,3 @@ def resolve_follow_up(user_input: str, last_follow_up: str) -> tuple[str, str]:
     )
     result = _intent_classifier.invoke(prompt)
     return result.intent, result.standalone_question
-
-
-def classify_intent(user_input: str, last_follow_up: str) -> str:
-    """Classifies the user's intent using structured output."""
-    intent, _ = resolve_follow_up(user_input, last_follow_up)
-    return intent
-
-
-def create_contextual_question(user_input: str, last_follow_up: str) -> str:
-    """Creates a standalone question from a short follow-up reply."""
-    _, standalone_question = resolve_follow_up(user_input, last_follow_up)
-    return standalone_question
-

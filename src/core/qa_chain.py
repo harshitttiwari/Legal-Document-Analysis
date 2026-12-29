@@ -1,16 +1,21 @@
-# qa_chain.py
+"""Conversational QA chain with grounded page/section citations and trimmed chat history."""
+
+from __future__ import annotations
+
 from langchain_core.messages import AIMessage, HumanMessage, trim_messages
 from langchain_core.messages.utils import count_tokens_approximately
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
-from llm_config import llm
-from vectordb import HybridRerankRetriever
+
+from src.config.llm import llm
+from src.config.settings import TOP_K
+from src.core.vectordb import HybridRerankRetriever
 
 
-def get_qa_chain(vectordb, docs=None, k: int = 7):
-    """Conversational RAG Chain with Hybrid + Rerank retrieval and core message history."""
-    retriever = HybridRerankRetriever(vectordb, docs=docs, k=k)
-    chat_history = []
+def get_qa_chain(vectordb, docs=None, k: int = TOP_K, retriever=None):
+    """Build a conversational RAG chain backed by hybrid + cross-encoder retrieval."""
+    retriever = retriever or HybridRerankRetriever(vectordb, docs=docs, k=k)
+    chat_history: list = []
 
     prompt = ChatPromptTemplate.from_messages([
         (
@@ -21,7 +26,7 @@ def get_qa_chain(vectordb, docs=None, k: int = 7):
             "CRITICAL: NEVER attribute statements from a Dissent or Syllabus to 'The Court' or the majority holding—always check the Section label and clearly separate Majority Opinion vs. Dissent. "
             "Always cite the page number(s) (e.g., [Page 13]) when referencing facts. "
             "If the answer is not present in the provided Context, say: 'I could not find that information in the provided document.'\n\n"
-            "Context:\n{context}"
+            "Context:\n{context}",
         ),
         MessagesPlaceholder(variable_name="history"),
         ("human", "{question}"),
@@ -31,14 +36,18 @@ def get_qa_chain(vectordb, docs=None, k: int = 7):
 
     class ConversationalRAGChain:
         def invoke(self, input_data) -> dict:
-            query = input_data.get("question", input_data.get("query", "")) if isinstance(input_data, dict) else str(input_data)
+            query = (
+                input_data.get("question", input_data.get("query", ""))
+                if isinstance(input_data, dict)
+                else str(input_data)
+            )
 
             docs_found = retriever.invoke(query)
             context_parts = []
-            for d in docs_found:
-                page = d.metadata.get("page", "N/A")
-                section = d.metadata.get("section", "Document")
-                context_parts.append(f"[Page {page} | {section}]\n{d.page_content}")
+            for doc in docs_found:
+                page = doc.metadata.get("page", "N/A")
+                section = doc.metadata.get("section", "Document")
+                context_parts.append(f"[Page {page} | {section}]\n{doc.page_content}")
             context = "\n\n".join(context_parts)
 
             trimmed_history = trim_messages(
@@ -60,10 +69,3 @@ def get_qa_chain(vectordb, docs=None, k: int = 7):
             return {"result": answer, "answer": answer, "source_documents": docs_found}
 
     return ConversationalRAGChain()
-
-
-
-
-
-
-

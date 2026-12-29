@@ -27,6 +27,7 @@ wheels/
 # Virtual environments
 env/
 venv/
+.venv/
 ENV/
 env.bak/
 venv.bak/
@@ -47,11 +48,16 @@ venv.bak/
 ehthumbs.db
 Thumbs.db
 
-# Project specific
+# Project data & caches
 chroma_db/
 cache_master.json
+uploaded_documents/
+data/chroma_db/
+data/cache_master.json
+data/uploads/
+.tune_pages_*.json
 *.pdf
-!example.pdf
+!data/samples/*.pdf
 
 # Logs
 *.log

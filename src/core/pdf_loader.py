@@ -1,13 +1,17 @@
-# pdf_loader.py
+"""Layout-aware PDF extraction, section tagging, and Markdown-aware chunking."""
+
+from __future__ import annotations
+
 from langchain_pymupdf4llm import PyMuPDF4LLMLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-CHUNK_SIZE = 1200
-CHUNK_OVERLAP = 100
+from src.config.settings import CHUNK_OVERLAP, CHUNK_SIZE
+
 MARKDOWN_SEPARATORS = ["\n# ", "\n## ", "\n### ", "\n\n", "\n", " ", ""]
 
+
 def _detect_section(text: str, current_section: str) -> str:
-    """Detects legal opinion section from page header text."""
+    """Detect legal opinion section from page header text."""
     head = text[:250].lower()
     if "dissenting" in head:
         return "Dissent"
@@ -20,11 +24,12 @@ def _detect_section(text: str, current_section: str) -> str:
     return current_section
 
 
-def load_and_split_pdf(path: str, chunk_size: int = CHUNK_SIZE, chunk_overlap: int = CHUNK_OVERLAP):
-    """
-    Loads a PDF as Markdown, tags 1-indexed page & section metadata, and splits into chunks.
-    Handles cases where the file is not found.
-    """
+def load_and_split_pdf(
+    path: str,
+    chunk_size: int = CHUNK_SIZE,
+    chunk_overlap: int = CHUNK_OVERLAP,
+):
+    """Load a PDF as Markdown, tag 1-indexed page/section metadata, and split into chunks."""
     try:
         print(f" Loading and splitting PDF from: {path}")
         loader = PyMuPDF4LLMLoader(path)
@@ -46,14 +51,12 @@ def load_and_split_pdf(path: str, chunk_size: int = CHUNK_SIZE, chunk_overlap: i
         split_docs = splitter.split_documents(docs)
         print(f" PDF split into {len(split_docs)} chunks.")
         return split_docs
-        
-    except (FileNotFoundError, ValueError) as e:
-        # This catches errors when the file path is invalid or missing.
-        print(f"Error: The file path '{path}' is not valid or the file could not be accessed.") 
-        print(f"   (Underlying error: {e})") 
+
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"Error: The file path '{path}' is not valid or could not be accessed.")
+        print(f"   (Underlying error: {exc})")
         return None
-        
-    except Exception as e:
-        # A general catch-all for other unexpected errors.
-        print(f"An unexpected error occurred: {e}")
+
+    except Exception as exc:
+        print(f"An unexpected error occurred: {exc}")
         return None
